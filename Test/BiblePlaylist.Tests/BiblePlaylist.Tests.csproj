@@ -12,6 +12,11 @@
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.9.1" />
     <PackageReference Include="bunit.web" Version="1.40.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.1" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.2" />
