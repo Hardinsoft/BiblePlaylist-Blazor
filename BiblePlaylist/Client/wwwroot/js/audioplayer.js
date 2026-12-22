@@ -140,6 +140,16 @@ window.PlayAudioSegment = async (player, playerSource, src, audioStart, audioEnd
                             window._audioDotNetHelpers[player].invokeMethodAsync('OnAudioEnded');
                         }
                     }
+                    // #112: disarm the stop-at-end check once it has fired.
+                    // The main player's play path only calls audio.play(), so
+                    // leaving this handler armed would pause again at the
+                    // same verse/segment end — on the Parse page that blocks
+                    // extending a verse's AudioEnd with the Stop button.
+                    // Swap in a tracking-only handler so GetAudioCurrentTime
+                    // stays live while playback continues through the chapter.
+                    audio.ontimeupdate = () => {
+                        window.AudioCurrentTime = audio.currentTime;
+                    };
                 }
                 window.AudioCurrentTime = audio.currentTime;
             };
