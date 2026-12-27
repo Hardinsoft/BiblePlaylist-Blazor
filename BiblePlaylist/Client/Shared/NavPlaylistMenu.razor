@@ -825,6 +825,16 @@
 
     private async Task PlayCurrentSegment()
     {
+        // #117: clear HasPlayed before anything below changes the segment
+        // index or awaits. SegmentStart/End are computed from the index,
+        // so a render that sees new segment times paired with the previous
+        // chapter's SourceUrl while HasPlayed is still true makes
+        // AudioPlayer play the old chapter file at the new segment's
+        // timestamps — on repeat wrap that audio ran underneath the first
+        // segment's TTS. With HasPlayed false, AudioPlayer only tracks the
+        // parameters and loads nothing until the post-TTS ReloadAsync.
+        OnHasPlayedChanged(false);
+
         // #30: after a return from the editor there is no current segment,
         // only a pending one. The Play button (AudioPlayer OnPlay) reaches
         // here, so promote the pending segment to current instead of
@@ -1078,6 +1088,12 @@
 
         if (Repeat && ((_currentSegmentIndex + 1) == _playlistSegments.Count))
         {
+            // #117: cancel/pause before resetting the index, exactly like
+            // GoToNextSegment. Changing the index first left a window where
+            // AudioPlayer saw the first segment's times with the last
+            // chapter's URL and HasPlayed still true, and played the last
+            // chapter underneath the first segment's TTS.
+            await CancelPlaybackAsync();
             _currentSegmentIndex = 0;
             await PlayCurrentSegment();
             return;
