@@ -166,8 +166,24 @@
         bool sourceChanged = SourceUrl != _lastSourceUrl;
         bool segmentChanged = SegmentStart != _lastSegmentStart || SegmentEnd != _lastSegmentEnd;
 
+        if (!HasPlayed)
+        {
+            // #112: track the current source/segment even before anything
+            // has played. On the Parse page, clicking a verse's Play button
+            // first calls PlayAudioSegment (which installs the
+            // stop-at-verse-end handler) and only then flips HasPlayed.
+            // If that flip looked like a source change, LoadCurrentTrack
+            // would reload the full chapter over the verse segment and
+            // replace its handler with the tracking-only one, so the verse
+            // would play straight past its end. The parents that own the
+            // main Play button call ReloadAsync explicitly, so nothing
+            // depends on this flip to start playback.
+            _lastSourceUrl = SourceUrl;
+            _lastSegmentStart = SegmentStart;
+            _lastSegmentEnd = SegmentEnd;
+        }
         // Element is now always in the DOM, so it is safe to call JS interop here.
-        if (HasPlayed && !string.IsNullOrWhiteSpace(SourceUrl) && (sourceChanged || segmentChanged))
+        else if (!string.IsNullOrWhiteSpace(SourceUrl) && (sourceChanged || segmentChanged))
         {
             _lastSourceUrl = SourceUrl;
             _lastSegmentStart = SegmentStart;
