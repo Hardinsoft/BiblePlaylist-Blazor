@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.5.11801.241 oobstable
+VisualStudioVersion = 18.5.11801.241
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "BiblePlaylist.Server", "BiblePlaylist\Server\BiblePlaylist.Server.csproj", "{3FE16AA2-54CC-49B4-9F5F-E3615275FEC4}"
 EndProject
