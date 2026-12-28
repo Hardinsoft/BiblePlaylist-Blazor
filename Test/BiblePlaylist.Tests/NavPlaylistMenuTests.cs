@@ -1614,5 +1614,81 @@ namespace BiblePlaylist.Tests
             }
             finally { StopTimer(cut); }
         }
+
+        /// <summary>
+        /// #117: on repeat wrap from the last segment to the first, the
+        /// last chapter's audio must be paused before the first segment's
+        /// TTS, and must never be played at the first segment's timestamps
+        /// underneath that TTS. The wrap used to reset the segment index
+        /// before pausing/clearing HasPlayed, so AudioPlayer could load
+        /// the old chapter file with the new segment's start/end.
+        /// </summary>
+        [Fact]
+        public async Task RepeatWrap_PausesBeforeTts_AndNeverPlaysOldChapterAtFirstSegmentTimes()
+        {
+            var chapters = new List<BookChapter>
+            {
+                new BookChapter
+                {
+                    BookNumber = 43, ChapterNumber = 1, BookName = "John",
+                    ChapterAudioUrl = "43-John-01.mp3",
+                    Segments = new List<Segment> { PlainSegment(1, 1, 2) }
+                },
+                new BookChapter
+                {
+                    BookNumber = 42, ChapterNumber = 1, BookName = "Luke",
+                    ChapterAudioUrl = "42-Luke-01.mp3",
+                    Segments = new List<Segment> { PlainSegment(2, 3, 4) }
+                }
+            };
+            var cut = RenderMenu(chapters, book: 43, chapter: 1);
+            try
+            {
+                var type = typeof(BiblePlaylist.Client.Shared.NavPlaylistMenu);
+                void SetField(string name, object value)
+                {
+                    var field = type.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance);
+                    if (field != null)
+                        field.SetValue(cut.Instance, value);
+                    else
+                        type.GetProperty(name, BindingFlags.NonPublic | BindingFlags.Instance)!
+                            .SetValue(cut.Instance, value);
+                }
+
+                // Simulate the last segment (Luke, verses 3-4, 20s-40s)
+                // playing with Repeat on, then ending.
+                SetField("_currentSegmentIndex", 1);
+                SetField("_repeat", true);
+                SetField("_hasPlayed", true);
+                type.GetProperty("chapterAudio", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .SetValue(cut.Instance,
+                        "https://raw.githubusercontent.com/Hardinsoft/BiblePlaylist/raw/refs/heads/media/audio/42-Luke-01.mp3");
+                JSRuntime.Invocations.Clear();
+
+                var onTrackEnded = type.GetMethod("OnTrackEnded",
+                    BindingFlags.NonPublic | BindingFlags.Instance)!;
+                await cut.InvokeAsync(() => (Task)onTrackEnded.Invoke(cut.Instance, null)!);
+                cut.WaitForAssertion(() => Assert.Equal(0, GetInt(cut, "_currentSegmentIndex")),
+                    TimeSpan.FromSeconds(5));
+
+                var methods = JSRuntime.Invocations.Select(i => i.Method).ToList();
+                // Paused before the first segment's TTS starts.
+                Assert.True(methods.IndexOf("pauseAudioPlayer") >= 0 &&
+                            methods.IndexOf("pauseAudioPlayer") < methods.IndexOf("speakSequenceAsync"),
+                    "Expected pauseAudioPlayer before speakSequenceAsync, got: " +
+                    string.Join(", ", methods));
+                // The old chapter file is never played during the wrap.
+                Assert.DoesNotContain(JSRuntime.Invocations, i =>
+                    i.Method == "PlayAudioSegment" &&
+                    (i.Args[2]?.ToString() ?? string.Empty).Contains("42-Luke-01.mp3"));
+                // The first segment plays from its own chapter/times.
+                Assert.Contains(JSRuntime.Invocations, i =>
+                    i.Method == "PlayAudioSegment" &&
+                    (i.Args[2]?.ToString() ?? string.Empty).Contains("43-John-01.mp3") &&
+                    Convert.ToDecimal(i.Args[3]) == 0m &&
+                    Convert.ToDecimal(i.Args[4]) == 20m);
+            }
+            finally { StopTimer(cut); }
+        }
     }
 }
