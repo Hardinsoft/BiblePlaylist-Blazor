@@ -11,7 +11,9 @@
 @using Microsoft.Extensions.Logging
 @using MudBlazor
 @using System.Timers
+@using BiblePlaylist.Client.Services
 @inject HttpClient Http
+@inject ILibraryStore LibraryStore
 @inject Blazored.LocalStorage.ILocalStorageService localStorage
 @inject IJSRuntime JSRuntime
 @inject ILogger<SelectVerses> logger
@@ -314,13 +316,9 @@
 
         try
         {
-            var libResponse = await Http.GetStringAsync($"library?key={LibraryCode}");
-            var library = Newtonsoft.Json.JsonConvert.DeserializeObject<BiblePlaylist.Shared.Data.Library>(libResponse);
-            if (library == null) return;
-
-            // #25: retrofit Ids for segments saved before Id existed, so the
-            // lookup below always has a stable identity to match on.
-            library.EnsureSegmentIds();
+            // #51: local-first load (segment Ids retrofitted by the
+            // store, #25, so the lookup has a stable identity).
+            var library = await LibraryStore.LoadAsync(LibraryCode);
 
             var playlist = library.Playlists?.FirstOrDefault(p => p.Key == Playlist);
             if (playlist == null) return;
@@ -670,18 +668,9 @@
 
         try
         {
-            var libResponse = await Http.GetStringAsync($"library?key={LibraryCode}");
-            var library = Newtonsoft.Json.JsonConvert.DeserializeObject<BiblePlaylist.Shared.Data.Library>(libResponse);
-            if (library == null)
-            {
-                Snackbar.Add("Could not load library for saving.", Severity.Error);
-                return;
-            }
-
-
-            // #25: retrofit Ids for segments saved before Id existed, so the
-            // lookup below matches the same Ids the editor loaded with.
-            library.EnsureSegmentIds();
+            // #51: local-first load (segment Ids retrofitted by the
+            // store, #25, matching the Ids the editor loaded with).
+            var library = await LibraryStore.LoadAsync(LibraryCode);
 
             var playlist = library.Playlists?.FirstOrDefault(p => p.Key == Playlist);
             if (playlist == null)
@@ -751,12 +740,13 @@
                 Segment.EnsureIds(bookChapter.Segments);
             }
 
-            // #27: LibraryJson.SaveOptions strips Segment.Verses from the
-            // payload — verses are derived data and never persisted.
-            var response = await Http.PutAsJsonAsync("library", library, LibraryJson.SaveOptions);
-            if (!response.IsSuccessStatusCode)
+            // #51: local save is authoritative (verses stripped from
+            // persisted payloads, #27); a failed server backup does
+            // not fail the save.
+            var saveResult = await LibraryStore.SaveAsync(library);
+            if (!saveResult.LocalSaved)
             {
-                logger.LogWarning("Failed to save library. Status: {StatusCode}", response.StatusCode);
+                logger.LogError("Failed to save library to local storage.");
                 Snackbar.Add("Save failed. See console for details.", Severity.Error);
                 return;
             }

@@ -4,6 +4,7 @@ using BiblePlaylist.Shared.DTO;
 using BiblePlaylist.Shared.ExtensionMethods;
 using BiblePlaylist.Shared.Playlist;
 using BiblePlaylist.Client.Config;
+using BiblePlaylist.Client.Services;
 using BiblePlaylist.Client.Events;
 using Bunit;
 using Blazored.LocalStorage;
@@ -119,6 +120,7 @@ namespace BiblePlaylist.Tests
             Services.AddSingleton(new Endpoints());
             Services.AddScoped<IDelegateLibrary>(sp => new Mock<IDelegateLibrary>().Object);
             Services.AddBlazoredLocalStorage();
+            Services.AddScoped<ILibraryStore, LibraryStore>();
 
             HttpHandler = new RecordingHttpMessageHandler();
             var httpClient = new HttpClient(HttpHandler) { BaseAddress = new Uri("http://localhost/") };

@@ -3,7 +3,9 @@
 @using BiblePlaylist.Shared.Data
 @using Microsoft.Extensions.Logging
 @using MudBlazor
+@using BiblePlaylist.Client.Services
 @inject HttpClient Http
+@inject ILibraryStore LibraryStore
 @inject Blazored.LocalStorage.ILocalStorageService localStorage
 @inject IJSRuntime JSRuntime
 @inject ILogger<ReadVerses> logger
@@ -160,8 +162,7 @@
     {
         try
         {
-            var libraryResponse = await Http.GetStringAsync("library?key=library_greg_hardin_live_com");
-            _library = JsonConvert.DeserializeObject<BiblePlaylist.Shared.Data.Library>(libraryResponse);
+            _library = await LibraryStore.LoadAsync();
         }
         catch (Exception ex)
         {
@@ -176,7 +177,7 @@
         if (SelectedBookChapter == null || _selectedVerseNumbers.Count == 0) return;
         var min = _selectedVerseNumbers.Min();
         var max = _selectedVerseNumbers.Max();
-        var libraryCode = _library?.Code ?? "library_greg_hardin_live_com";
+        var libraryCode = _library?.Code ?? Services.LibraryStore.DefaultLibraryCode;
         var query = $"library={System.Net.WebUtility.UrlEncode(libraryCode)}&book={SelectedBookChapter.SelectedBook}&chapter={SelectedBookChapter.SelectedChapter}&playlist={System.Net.WebUtility.UrlEncode(playlist.Key)}&selectStart={min}&selectEnd={max}";
         NavManager.NavigateTo($"/select-verses?{query}");
     }
@@ -230,20 +231,12 @@
         _library.Playlists ??= new List<BiblePlaylist.Shared.Playlist.Playlist>();
         _library.Playlists.Add(playlist);
 
-        try
+        // #51: local save is authoritative; a failed server backup
+        // does not roll the playlist back.
+        var saveResult = await LibraryStore.SaveAsync(_library);
+        if (!saveResult.LocalSaved)
         {
-            var response = await Http.PutAsJsonAsync("library", _library, LibraryJson.SaveOptions);
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("Failed to save new playlist from Read picker. Status: {StatusCode}", response.StatusCode);
-                _library.Playlists.Remove(playlist);
-                _newPlaylistError = "Could not save the new playlist. Please try again.";
-                return;
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Cannot save new playlist from Read picker");
+            logger.LogError("Failed to save new playlist from Read picker to local storage.");
             _library.Playlists.Remove(playlist);
             _newPlaylistError = "Could not save the new playlist. Please try again.";
             return;
@@ -251,7 +244,7 @@
 
         var min = _selectedVerseNumbers.Min();
         var max = _selectedVerseNumbers.Max();
-        var libraryCode = _library.Code ?? "library_greg_hardin_live_com";
+        var libraryCode = _library.Code ?? Services.LibraryStore.DefaultLibraryCode;
         var query = $"library={System.Net.WebUtility.UrlEncode(libraryCode)}&book={SelectedBookChapter.SelectedBook}&chapter={SelectedBookChapter.SelectedChapter}&playlist={System.Net.WebUtility.UrlEncode(playlist.Key)}&selectStart={min}&selectEnd={max}";
         NavManager.NavigateTo($"/select-verses?{query}");
     }

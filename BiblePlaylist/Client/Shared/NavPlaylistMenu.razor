@@ -7,7 +7,9 @@
 @using BiblePlaylist.Shared.Playlist
 @using Microsoft.AspNetCore.Components
 @using Microsoft.Extensions.Logging
+@using BiblePlaylist.Client.Services
 @inject HttpClient Http
+@inject ILibraryStore LibraryStore
 @inject Blazored.LocalStorage.ILocalStorageService localStorage
 @inject IJSRuntime js
 @inject ILogger<NavBibleMenu> logger
@@ -658,11 +660,10 @@
     {
         await base.OnInitializedAsync();
 
-        string libraryResponse = await Http.GetStringAsync("library?key=library_greg_hardin_live_com");
-        Library = JsonConvert.DeserializeObject<Library>(libraryResponse) ?? new Library();
-        // #25: retrofit Ids for segments saved before Id existed, so the
-        // edit links below carry a stable identity.
-        Library.EnsureSegmentIds();
+        // #51: local-first — seeded from the server on first run,
+        // then the local copy is authoritative (segment Ids are
+        // retrofitted by the store, #25).
+        Library = await LibraryStore.LoadAsync();
         delegateLibrary.HasPlayedChanged += (o, e) => OnHasPlayedChanged(e.Value);
 
     }
@@ -805,23 +806,14 @@
     {
         if (Library == null) return;
 
-        try
-        {
-            // #27: LibraryJson.SaveOptions strips Segment.Verses from the
-            // payload — verses are derived data and never persisted. We must
-            // NOT null out Verses here because the in-memory Library is shared
-            // with _playlistSegments and the AudioPlayer — nulling Verses
-            // would immediately break segment playback.
-            var response = await Http.PutAsJsonAsync("library", Library, LibraryJson.SaveOptions);
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("Failed to save library after chapter reorder. Status: {StatusCode}", response.StatusCode);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error saving library after chapter reorder");
-        }
+        // #51: local save is authoritative; the store dual-writes a
+        // server backup best-effort. In-memory Verses are never
+        // nulled — the Library is shared with _playlistSegments and
+        // the AudioPlayer, and the store strips verses from the
+        // persisted payloads (#27).
+        var result = await LibraryStore.SaveAsync(Library);
+        if (!result.LocalSaved)
+            logger.LogError("Failed to save library to local storage.");
     }
 
     private async Task PlayCurrentSegment()
