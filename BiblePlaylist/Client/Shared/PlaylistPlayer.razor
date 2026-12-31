@@ -2,7 +2,9 @@
 @using BiblePlaylist.Shared.Data
 @using BiblePlaylist.Shared.Playlist
 @using Microsoft.Extensions.Logging
+@using BiblePlaylist.Client.Services
 @inject HttpClient Http
+@inject ILibraryStore LibraryStore
 @inject Blazored.LocalStorage.ILocalStorageService localStorage
 @inject IJSRuntime JSRuntime
 @inject ILogger<ReadVerses> logger
@@ -34,7 +36,6 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        string libraryResponse = await Http.GetStringAsync("library?key=library_greg_hardin_live_com");
-        Library = JsonConvert.DeserializeObject<Library>(libraryResponse);               
+        Library = await LibraryStore.LoadAsync();               
     }
 }

@@ -1,5 +1,6 @@
 using BiblePlaylist.Client.Config;
 using BiblePlaylist.Client.Events;
+using BiblePlaylist.Client.Services;
 using Blazored.LocalStorage;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +31,7 @@ namespace BiblePlaylist.Client
             services.AddScoped(sp => sp.GetRequiredService<IConfiguration>().GetSection("Endpoints").Get<Endpoints>()
                 ?? throw new InvalidOperationException("The 'Endpoints' configuration section is missing."));
             services.AddBlazoredLocalStorage();
+            services.AddScoped<ILibraryStore, LibraryStore>();
             services.AddMudServices();
 
             await builder.Build().RunAsync();
