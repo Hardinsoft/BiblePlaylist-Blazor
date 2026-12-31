@@ -807,11 +807,12 @@
 
         try
         {
-            // Verses are stripped server-side by Newtonsoft's [JsonIgnore] on
-            // Segment.Verses (SaveEntityAsync). We must NOT null out Verses here
-            // because the in-memory Library is shared with _playlistSegments and
-            // the AudioPlayer — nulling Verses would immediately break segment playback.
-            var response = await Http.PutAsJsonAsync("library", Library);
+            // #27: LibraryJson.SaveOptions strips Segment.Verses from the
+            // payload — verses are derived data and never persisted. We must
+            // NOT null out Verses here because the in-memory Library is shared
+            // with _playlistSegments and the AudioPlayer — nulling Verses
+            // would immediately break segment playback.
+            var response = await Http.PutAsJsonAsync("library", Library, LibraryJson.SaveOptions);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Failed to save library after chapter reorder. Status: {StatusCode}", response.StatusCode);

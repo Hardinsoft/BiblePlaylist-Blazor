@@ -3,6 +3,7 @@
 @using BiblePlaylist.Client.Events
 @using BiblePlaylist.Client.Shared
 @using BiblePlaylist.Shared.Bible
+@using BiblePlaylist.Shared.Data
 @using BiblePlaylist.Shared.DTO
 @using BiblePlaylist.Shared.Playlist
 @using BiblePlaylist.Shared.ExtensionMethods
@@ -750,11 +751,9 @@
                 Segment.EnsureIds(bookChapter.Segments);
             }
 
-            // Verses are stripped server-side by Newtonsoft's [JsonIgnore] on
-            // Segment.Verses (SaveEntityAsync). No client-side stripping needed;
-            // the library here is a fresh deserialized copy from the GET endpoint
-            // which already excludes Verses via the server's Newtonsoft round-trip.
-            var response = await Http.PutAsJsonAsync("library", library);
+            // #27: LibraryJson.SaveOptions strips Segment.Verses from the
+            // payload — verses are derived data and never persisted.
+            var response = await Http.PutAsJsonAsync("library", library, LibraryJson.SaveOptions);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Failed to save library. Status: {StatusCode}", response.StatusCode);

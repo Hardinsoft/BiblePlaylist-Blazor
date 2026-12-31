@@ -1,5 +1,6 @@
 ﻿
 @using BiblePlaylist.Client.Events
+@using BiblePlaylist.Shared.Data
 @using Microsoft.Extensions.Logging
 @using MudBlazor
 @inject HttpClient Http
@@ -231,7 +232,7 @@
 
         try
         {
-            var response = await Http.PutAsJsonAsync("library", _library);
+            var response = await Http.PutAsJsonAsync("library", _library, LibraryJson.SaveOptions);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Failed to save new playlist from Read picker. Status: {StatusCode}", response.StatusCode);
